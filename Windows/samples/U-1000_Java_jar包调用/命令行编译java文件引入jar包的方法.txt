@@ -1,0 +1,14 @@
+class文件放在test目录，jar库放在lib目录
+
+#编译
+javac -cp C:\bbb\lib\CallDllLib.jar CallTest.java -encoding GBK
+#执行
+java -cp .;C:\bbb\lib\CallDllLib.jar test/CallTest
+
+linux下编译：
+javac -cp lib/CallDllLib.jar CallTest.java -encoding UTF-8
+#执行
+java -cp .:lib/CallDllLib.jar test/CallTest
+
+linux下把GBK编码转换为UTF-8的命令：
+iconv -f GBK -t UTF-8 CallTest.java -o CallTest.java
