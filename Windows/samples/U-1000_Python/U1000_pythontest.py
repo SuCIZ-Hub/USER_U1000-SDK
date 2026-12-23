@@ -21,34 +21,59 @@ def read_lockEx(uAddr, buffer, iReadLen, pszPsd, uSerial, uMini):
 
 
 #ShieldPC校验函数，加入用户代码中调用
+# ShieldPC校验函数，加入用户代码中调用
+
+def ushort(v):
+    return v & 0xFFFF
+
+
 def ShieldPC(nRandom, key1, key2, key3, key4):
-    y, y1, y2, x1, x2, y11, y22 = 0, 0, 0, 0, 0, 0, 0
-    # 保存X的高16位
-    outdata2 = (nRandom & 0xffff0000) >> 16
-    # 保存X的低16位
-    outdata1 = nRandom & 0xffff
+    xH = (nRandom >> 16) & 0xFFFF
+    xL = nRandom & 0xFFFF
 
-    x1 = outdata1
-    x2 = outdata2
-    y1 = x1 ^ key2
-    y11 = x2 ^ key1
+    # y1 = (unsigned short)(xL ^ key2)
+    y1 = ushort(xL ^ key2)
 
-    y1 = (y1 + y11) % 32767
-    y1 = (y1 ^ 16) % 32767
-    y1 = y1 % key4
-    y = (y1 ^ key3) % 50000
+    # y2 = (unsigned short)(xH ^ key1)
+    y2 = ushort(xH ^ key1)
 
-    y11 = (x1 + key1) % 32767
-    y22 = y11 % key3
-    y11 = key4 ^ x2
-    y2 = (y22 ^ y11) % 50000
+    # unsigned short 的 += 会发生16位截断
+    y1 = ushort(y1 + y2)
 
-    y = y ^ y2
-    ReTurnData = y2
-    ReTurnData = ReTurnData << 16
-    ReTurnData = ReTurnData ^ y
+    if y1 > 32767:
+        y1 -= 32767
 
-    return ReTurnData
+    y1 = ushort(y1 ^ 16)
+
+    if y1 > 32767:
+        y1 -= 32767
+
+    y1 = ushort(y1 % key4)
+
+    y = ushort(y1 ^ key3)
+
+    if y > 50000:
+        y -= 50001
+
+    # 这里同样存在 unsigned short 截断
+    y1 = ushort(xL + key1)
+
+    if y1 > 32767:
+        y1 -= 32767
+
+    y2 = ushort(y1 % key3)
+
+    y1 = ushort(key4 ^ xH)
+
+    y2 = ushort(y2 ^ y1)
+
+    if y2 > 50000:
+        y2 -= 50001
+
+    y = ushort(y ^ y2)
+
+    return (y2 << 16) | y
+
 
 # 定义函数签名（函数名，参数类型，返回值类型）
 # 必须首先调用初始化函数“InitiateLock”，再调用其他功能函数，否者无正确返回值
@@ -57,7 +82,7 @@ my_dll.InitiateLock.argtypes = [ctypes.c_long]
 
 # 定义 Lock32_Function 的参数类型，包括一个长整型指针。该函数是加密锁校验算法函数
 my_dll.Lock32_Function.restype = ctypes.c_bool
-my_dll.Lock32_Function.argtypes = [ctypes.c_long, ctypes.POINTER(ctypes.c_long), ctypes.c_long]
+my_dll.Lock32_Function.argtypes = [ctypes.c_long, ctypes.POINTER(ctypes.c_ulong), ctypes.c_long]
 
 my_dll.WriteLock.restype = ctypes.c_bool
 my_dll.WriteLock.argtypes = (ctypes.c_ulong, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_ulong, ctypes.c_ulong)
@@ -65,7 +90,7 @@ my_dll.ReadLock.restype = ctypes.c_bool
 my_dll.ReadLock.argtypes = (ctypes.c_ulong, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_ulong, ctypes.c_ulong)
 
 # 创建一个长整型对象
-long_value = ctypes.c_long()
+long_value = ctypes.c_ulong()
 
 # 调用 初始化函数：InitiateLock，电脑上只有一只加密锁的情况下参数传“0”即可。如果有多只的情况下，需要传递对应加密锁的SN序号
 result_init = my_dll.InitiateLock(0)
@@ -73,10 +98,10 @@ result_init = my_dll.InitiateLock(0)
 
 # 调用 Lock32_Function 函数，并从长整型指针取回返回值与sheildpc返回值对比
 nRandom = random.randint(1, 65535)
-key1 = 12345
-key2 = 12345
-key3 = 12345
-key4 = 12345
+key1 =12345
+key2 =12345
+key3 =12345
+key4 =12345
 result_lock = my_dll.Lock32_Function(nRandom, ctypes.byref(long_value), 0)
 result = ShieldPC(nRandom, key1, key2, key3, key4)
 #ShieldPC计算值
